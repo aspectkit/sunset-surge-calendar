@@ -1,0 +1,38 @@
+name: Update live calendar
+on:
+  push:
+    branches: [main]
+    paths: ["current/**"]
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Publish newest calendar and archive the rest
+        shell: bash
+        run: |
+          shopt -s nullglob nocaseglob
+          newest=""; newest_time=0
+          for f in current/*.jpg current/*.jpeg; do
+            t=$(git log -1 --format=%ct -- "$f")
+            if [ "$t" -ge "$newest_time" ]; then newest="$f"; newest_time="$t"; fi
+          done
+          if [ -z "$newest" ]; then echo "No JPG in current/"; exit 0; fi
+          mkdir -p archive
+          for f in current/*.jpg current/*.jpeg; do
+            [ "$f" = "$newest" ] && continue
+            dest="archive/$(basename "$f")"
+            [ -e "$dest" ] && dest="archive/$(date +%Y%m%d-%H%M%S)-$(basename "$f")"
+            git mv "$f" "$dest"
+          done
+          cp "$newest" ss-1.jpg
+          git add ss-1.jpg
+          if git diff --cached --quiet; then echo "Nothing to change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update live calendar"
+          git push
