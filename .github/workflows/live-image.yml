@@ -16,21 +16,23 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob nocaseglob
+          wrong=(current/*.jpg current/*.jpeg)
+          if [ "${#wrong[@]}" -gt 0 ]; then echo "::error::Upload a PNG, not: ${wrong[*]}"; exit 1; fi
           newest=""; newest_time=0
-          for f in current/*.jpg current/*.jpeg; do
+          for f in current/*.png; do
             t=$(git log -1 --format=%ct -- "$f")
             if [ "$t" -ge "$newest_time" ]; then newest="$f"; newest_time="$t"; fi
           done
-          if [ -z "$newest" ]; then echo "No JPG in current/"; exit 0; fi
+          if [ -z "$newest" ]; then echo "No PNG in current/"; exit 0; fi
           mkdir -p archive
-          for f in current/*.jpg current/*.jpeg; do
+          for f in current/*.png; do
             [ "$f" = "$newest" ] && continue
             dest="archive/$(basename "$f")"
             [ -e "$dest" ] && dest="archive/$(date +%Y%m%d-%H%M%S)-$(basename "$f")"
             git mv "$f" "$dest"
           done
-          cp "$newest" ss-1.jpg
-          git add ss-1.jpg
+          cp "$newest" current-calendar.png
+          git add current-calendar.png
           if git diff --cached --quiet; then echo "Nothing to change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
